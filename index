@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Antropometría · Ramiro Trigo</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #0d0f14;
+    --surface: #141720;
+    --surface2: #1a1e2e;
+    --border: #252940;
+    --accent: #4f8ef7;
+    --accent2: #f74f6a;
+    --accent3: #4ff7a8;
+    --muted: #5a6080;
+    --text: #e8eaf5;
+    --text2: #9ba3c8;
+    --fat: #f74f6a;
+    --muscle: #4ff7a8;
+    --bone: #f7c24f;
+    --skin: #b04ff7;
+    --residual: #4f8ef7;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+
+  /* Header */
+  .header {
+    padding: 36px 40px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+  }
+
+  .header-left h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 2.4rem;
+    font-weight: 400;
+    letter-spacing: -0.02em;
+    color: var(--text);
+    line-height: 1.1;
+  }
+
+  .header-left h1 em {
+    color: var(--accent);
+    font-style: italic;
+  }
+
+  .header-left p {
+    color: var(--text2);
+    font-size: 13px;
+    margin-top: 6px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .header-stats {
+    display: flex;
+    gap: 28px;
+  }
+
+  .stat-pill {
+    text-align: right;
+  }
+
+  .stat-pill .val {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.6rem;
+    color: var(--text);
+    line-height: 1;
+  }
+
+  .stat-pill .lbl {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-top: 3px;
+  }
+
+  /* Nav tabs */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    padding: 16px 40px 0;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+  }
+
+  .tab {
+    padding: 10px 18px;
+    border-radius: 8px 8px 0 0;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--muted);
+    transition: all 0.2s;
+    white-space: nowrap;
+    border: none;
+    background: none;
+  }
+
+  .tab:hover { color: var(--text2); background: var(--surface2); }
+  .tab.active { color: var(--accent); background: var(--surface); border-top: 2px solid var(--accent); }
+
+  /* Main content */
+  .content {
+    padding: 32px 40px 60px;
+  }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* Grid layouts */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+  .col-span-2 { grid-column: span 2; }
+
+  /* Cards */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+  }
+
+  .card-title {
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    margin-bottom: 16px;
+  }
+
+  /* KPI cards */
+  .kpi {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+  }
+
+  .kpi .kpi-label {
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .kpi .kpi-value {
+    font-family: 'DM Serif Display', serif;
+    font-size: 2rem;
+    color: var(--text);
+    line-height: 1;
+    margin: 8px 0 4px;
+  }
+
+  .kpi .kpi-delta {
+    font-size: 12px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  .delta-up { color: var(--accent2); }
+  .delta-down { color: var(--accent3); }
+  .delta-neutral { color: var(--muted); }
+
+  .kpi .kpi-unit {
+    font-size: 13px;
+    color: var(--text2);
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 300;
+    margin-left: 4px;
+  }
+
+  /* Chart containers */
+  .chart-wrap {
+    position: relative;
+    height: 260px;
+  }
+
+  .chart-wrap.tall { height: 320px; }
+
+  /* Table */
+  .data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  .data-table th {
+    text-align: left;
+    font-size: 11px;
+    font-family: 'DM Mono', monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .data-table td {
+    padding: 10px 12px;
+    border-bottom: 1px solid rgba(37,41,64,0.5);
+    color: var(--text2);
+    font-family: 'DM Mono', monospace;
+  }
+
+  .data-table tr:last-child td { border-bottom: none; }
+  .data-table tr:hover td { background: var(--surface2); color: var(--text); }
+  .data-table td:first-child { color: var(--text); }
+  .data-table .highlight { color: var(--accent); font-weight: 500; }
+
+  /* Composition bar */
+  .comp-bar {
+    height: 32px;
+    border-radius: 6px;
+    overflow: hidden;
+    display: flex;
+    margin: 10px 0;
+  }
+
+  .comp-segment {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-family: 'DM Mono', monospace;
+    font-weight: 500;
+    color: rgba(0,0,0,0.7);
+    transition: width 0.5s ease;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  /* Somatotype canvas */
+  #somatoCanvas {
+    width: 100%;
+    max-width: 420px;
+    display: block;
+    margin: 0 auto;
+  }
+
+  /* Legend dot */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 12px;
+  }
+
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text2);
+    font-family: 'DM Mono', monospace;
+  }
+
+  .legend-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+
+  /* Section header */
+  .section-header {
+    margin-bottom: 20px;
+  }
+
+  .section-header h2 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.5rem;
+    font-weight: 400;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+
+  .section-header p {
+    color: var(--muted);
+    font-size: 12px;
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* Pliegues list */
+  .pliegue-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .pliegue-row:last-child { border-bottom: none; }
+
+  .pliegue-name { color: var(--text2); font-size: 13px; }
+
+  .pliegue-bar-wrap {
+    flex: 1;
+    margin: 0 16px;
+    height: 6px;
+    background: var(--surface2);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .pliegue-bar {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 3px;
+    transition: width 0.5s;
+  }
+
+  .pliegue-val {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--text);
+    width: 50px;
+    text-align: right;
+  }
+
+  /* Date selector */
+  .date-selector {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+
+  .date-btn {
+    padding: 6px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: none;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.05em;
+  }
+
+  .date-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .date-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  @media (max-width: 768px) {
+    .header { flex-direction: column; align-items: flex-start; padding: 24px 20px 16px; }
+    .header-stats { flex-wrap: wrap; }
+    .tabs { padding: 12px 20px 0; }
+    .content { padding: 24px 20px 40px; }
+    .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+    .col-span-2 { grid-column: span 1; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-left">
+    <h1>Composición Corporal<br><em>Ramiro Trigo</em></h1>
+    <p>13 mediciones · Jun 2021 – Mar 2026</p>
+  </div>
+  <div class="header-stats" id="headerStats"></div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="showPanel('resumen')">Resumen</button>
+  <button class="tab" onclick="showPanel('composicion')">Composición</button>
+  <button class="tab" onclick="showPanel('perimetros')">Perímetros</button>
+  <button class="tab" onclick="showPanel('pliegues')">Pliegues</button>
+  <button class="tab" onclick="showPanel('somatotipo')">Somatotipo</button>
+  <button class="tab" onclick="showPanel('tabla')">Tabla completa</button>
+</div>
+
+<div class="content">
+
+  <!-- RESUMEN -->
+  <div class="panel active" id="panel-resumen">
+    <div class="grid-4" style="margin-bottom:20px" id="kpiGrid"></div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Evolución del Peso (kg)</div>
+        <div class="chart-wrap"><canvas id="chartPeso"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">IMC a lo largo del tiempo</div>
+        <div class="chart-wrap"><canvas id="chartIMC"></canvas></div>
+      </div>
+      <div class="card col-span-2">
+        <div class="card-title">Masa Adiposa vs Masa Muscular (kg)</div>
+        <div class="chart-wrap tall"><canvas id="chartMasas"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- COMPOSICIÓN -->
+  <div class="panel" id="panel-composicion">
+    <div class="section-header">
+      <h2>Composición Corporal</h2>
+      <p>Distribución de compartimentos por medición</p>
+    </div>
+    <div class="date-selector" id="compDateSelector"></div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Composición actual (barras apiladas)</div>
+        <div id="compBarCurrent"></div>
+        <div class="legend" id="compLegend"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">% Grasa vs % Muscular</div>
+        <div class="chart-wrap"><canvas id="chartPctComp"></canvas></div>
+      </div>
+      <div class="card col-span-2">
+        <div class="card-title">Evolución de compartimentos (kg)</div>
+        <div class="chart-wrap tall"><canvas id="chartComposicion"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PERIMETROS -->
+  <div class="panel" id="panel-perimetros">
+    <div class="section-header">
+      <h2>Perímetros Corporales</h2>
+      <p>Evolución de circunferencias en centímetros</p>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Cintura, Cadera & Tórax (cm)</div>
+        <div class="chart-wrap tall"><canvas id="chartPerTronco"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Brazos & Piernas (cm)</div>
+        <div class="chart-wrap tall"><canvas id="chartPerExtrem"></canvas></div>
+      </div>
+      <div class="card col-span-2">
+        <div class="card-title">Comparación Última vs Primera Medición</div>
+        <div class="chart-wrap"><canvas id="chartPerComp"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PLIEGUES -->
+  <div class="panel" id="panel-pliegues">
+    <div class="section-header">
+      <h2>Pliegues Cutáneos</h2>
+      <p>Mediciones en milímetros por zona</p>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Evolución de pliegues (mm)</div>
+        <div class="chart-wrap tall"><canvas id="chartPliegues"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Pliegues última medición (mm)</div>
+        <div id="plieguesActuales" style="margin-top:8px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SOMATOTIPO -->
+  <div class="panel" id="panel-somatotipo">
+    <div class="section-header">
+      <h2>Somatotipo de Heath-Carter</h2>
+      <p>Clasificación tridimensional de la forma corporal</p>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Carta somatotípica · Trayectoria</div>
+        <canvas id="somatoCanvas" height="420"></canvas>
+      </div>
+      <div class="card">
+        <div class="card-title">Evolución de componentes</div>
+        <div class="chart-wrap tall"><canvas id="chartSomato"></canvas></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TABLA -->
+  <div class="panel" id="panel-tabla">
+    <div class="section-header">
+      <h2>Tabla Completa</h2>
+      <p>Todos los valores por medición</p>
+    </div>
+    <div class="card" style="overflow-x:auto">
+      <table class="data-table" id="mainTable"></table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ========================
+// DATA
+// ========================
+const DATA = [{"fecha":"2021-06-11","peso":86.7,"talla":172.0,"talla_sentado":93.0,"biacromial":40.8,"torax_transverso":31.4,"torax_ap":23.0,"bi_iliocrestideo":32.4,"humeral":7.5,"femoral":10.5,"cabeza":56.8,"brazo_relajado":35.5,"brazo_tension":35.0,"antebrazo":29.0,"torax_meso":106.0,"cintura":99.0,"cadera":106.0,"muslo_max":61.5,"muslo_medial":55.5,"pantorrilla":39.0,"pl_triceps":23.0,"pl_subescapular":19.0,"pl_supraespinal":25.0,"pl_abdominal":33.0,"pl_muslo_medial":12.0,"pl_pantorrilla":11.0,"masa_piel":4.131,"masa_adiposa":27.348,"masa_muscular":41.818,"masa_residual":12.357,"masa_osea":10.596,"peso_estructurado":96.25,"endomorphy":6.32,"mesomorphy":6.963,"ectomorphy":0.366,"harris_benedict":1917.563,"kleiber":1920.707,"imc":29.3,"pct_grasa":31.5,"pct_muscular":48.2},{"fecha":"2021-07-13","peso":82.0,"talla":172.0,"talla_sentado":93.0,"biacromial":40.8,"torax_transverso":31.4,"torax_ap":23.0,"bi_iliocrestideo":32.4,"humeral":7.5,"femoral":10.5,"cabeza":56.8,"brazo_relajado":34.5,"brazo_tension":34.5,"antebrazo":28.8,"torax_meso":103.6,"cintura":95.0,"cadera":102.5,"muslo_max":60.5,"muslo_medial":56.0,"pantorrilla":38.2,"pl_triceps":17.0,"pl_subescapular":15.0,"pl_supraespinal":23.0,"pl_abdominal":28.0,"pl_muslo_medial":10.0,"pl_pantorrilla":9.0,"masa_piel":3.978,"masa_adiposa":23.741,"masa_muscular":41.536,"masa_residual":11.661,"masa_osea":10.596,"peso_estructurado":91.512,"endomorphy":5.634,"mesomorphy":6.893,"ectomorphy":0.703,"harris_benedict":1843.175,"kleiber":1842.074,"imc":27.74,"pct_grasa":29.0,"pct_muscular":50.7},{"fecha":"2021-08-17","peso":78.2,"talla":172.0,"talla_sentado":93.0,"biacromial":40.8,"torax_transverso":31.4,"torax_ap":23.0,"bi_iliocrestideo":32.4,"humeral":7.5,"femoral":10.5,"cabeza":56.8,"brazo_relajado":34.0,"brazo_tension":34.1,"antebrazo":28.4,"torax_meso":102.0,"cintura":90.0,"cadera":99.5,"muslo_max":57.2,"muslo_medial":54.5,"pantorrilla":37.7,"pl_triceps":14.0,"pl_subescapular":17.0,"pl_supraespinal":20.0,"pl_abdominal":23.0,"pl_muslo_medial":8.0,"pl_pantorrilla":8.0,"masa_piel":3.834,"masa_adiposa":22.711,"masa_muscular":38.875,"masa_residual":10.748,"masa_osea":10.596,"peso_estructurado":86.764,"endomorphy":5.472,"mesomorphy":6.821,"ectomorphy":0.995,"harris_benedict":1789.514,"kleiber":1777.673,"imc":26.44,"pct_grasa":29.0,"pct_muscular":49.7},{"fecha":"2021-10-07","peso":78.2,"talla":172.0,"talla_sentado":93.0,"biacromial":40.8,"torax_transverso":31.4,"torax_ap":23.0,"bi_iliocrestideo":32.4,"humeral":7.5,"femoral":10.5,"cabeza":56.8,"brazo_relajado":34.0,"brazo_tension":34.1,"antebrazo":28.4,"torax_meso":102.0,"cintura":90.0,"cadera":99.5,"muslo_max":57.2,"muslo_medial":54.5,"pantorrilla":37.7,"pl_triceps":14.0,"pl_subescapular":17.0,"pl_supraespinal":20.0,"pl_abdominal":23.0,"pl_muslo_medial":8.0,"pl_pantorrilla":8.0,"masa_piel":3.834,"masa_adiposa":22.711,"masa_muscular":38.875,"masa_residual":10.748,"masa_osea":10.596,"peso_estructurado":86.764,"endomorphy":5.472,"mesomorphy":6.821,"ectomorphy":0.995,"harris_benedict":1789.514,"kleiber":1777.673,"imc":26.44,"pct_grasa":29.0,"pct_muscular":49.7},{"fecha":"2022-04-05","peso":80.2,"talla":172.0,"talla_sentado":93.0,"biacromial":40.8,"torax_transverso":31.4,"torax_ap":23.0,"bi_iliocrestideo":32.4,"humeral":7.5,"femoral":10.5,"cabeza":56.8,"brazo_relajado":34.0,"brazo_tension":33.8,"antebrazo":28.0,"torax_meso":101.0,"cintura":94.0,"cadera":101.0,"muslo_max":57.0,"muslo_medial":53.3,"pantorrilla":38.0,"pl_triceps":18.0,"pl_subescapular":19.0,"pl_supraespinal":24.0,"pl_abdominal":30.0,"pl_muslo_medial":10.0,"pl_pantorrilla":9.0,"masa_piel":3.89,"masa_adiposa":25.631,"masa_muscular":37.476,"masa_residual":11.01,"masa_osea":10.596,"peso_estructurado":88.603,"endomorphy":6.173,"mesomorphy":6.692,"ectomorphy":0.839,"harris_benedict":1813.563,"kleiber":1811.663,"imc":27.12,"pct_grasa":32.0,"pct_muscular":46.7},{"fecha":"2022-05-09","peso":81.5,"talla":172.0,"talla_sentado":93.0,"biacromial":40.8,"torax_transverso":31.4,"torax_ap":23.0,"bi_iliocrestideo":32.4,"humeral":7.5,"femoral":10.5,"cabeza":56.8,"brazo_relajado":33.0,"brazo_tension":33.0,"antebrazo":28.0,"torax_meso":101.0,"cintura":95.0,"cadera":101.0,"muslo_max":59.0,"muslo_medial":54.5,"pantorrilla":38.0,"pl_triceps":17.0,"pl_subescapular":18.0,"pl_supraespinal":26.0,"pl_abdominal":30.0,"pl_muslo_medial":10.0,"pl_pantorrilla":9.0,"masa_piel":3.949,"masa_adiposa":25.115,"masa_muscular":38.387,"masa_residual":11.19,"masa_osea":10.596,"peso_estructurado":89.237,"endomorphy":5.947,"mesomorphy":6.568,"ectomorphy":0.74,"harris_benedict":1830.219,"kleiber":1833.643,"imc":27.56,"pct_grasa":30.8,"pct_muscular":47.1},{"fecha":"2022-08-09","peso":83.7,"talla":172.0,"talla_sentado":93.0,"biacromial":40.8,"torax_transverso":31.4,"torax_ap":23.0,"bi_iliocrestideo":32.4,"humeral":7.5,"femoral":10.5,"cabeza":56.8,"brazo_relajado":33.0,"brazo_tension":34.2,"antebrazo":28.0,"torax_meso":101.2,"cintura":96.2,"cadera":101.0,"muslo_max":60.0,"muslo_medial":55.1,"pantorrilla":38.4,"pl_triceps":17.0,"pl_subescapular":18.0,"pl_supraespinal":27.0,"pl_abdominal":32.0,"pl_muslo_medial":11.0,"pl_pantorrilla":9.0,"masa_piel":4.025,"masa_adiposa":26.489,"masa_muscular":38.279,"masa_residual":11.512,"masa_osea":10.596,"peso_estructurado":90.901,"endomorphy":6.023,"mesomorphy":6.746,"ectomorphy":0.578,"harris_benedict":1860.359,"kleiber":1870.642,"imc":28.3,"pct_grasa":31.6,"pct_muscular":45.7},{"fecha":"2022-09-13","peso":82.6,"talla":172.0,"talla_sentado":93.0,"biacromial":40.8,"torax_transverso":31.4,"torax_ap":23.0,"bi_iliocrestideo":32.4,"humeral":7.5,"femoral":10.5,"cabeza":56.8,"brazo_relajado":34.2,"brazo_tension":34.3,"antebrazo":28.5,"torax_meso":102.8,"cintura":95.2,"cadera":100.0,"muslo_max":61.0,"muslo_medial":56.0,"pantorrilla":38.3,"pl_triceps":14.0,"pl_subescapular":15.0,"pl_supraespinal":27.0,"pl_abdominal":28.0,"pl_muslo_medial":9.0,"pl_pantorrilla":9.0,"masa_piel":3.996,"masa_adiposa":24.772,"masa_muscular":40.721,"masa_residual":11.289,"masa_osea":10.596,"peso_estructurado":91.374,"endomorphy":5.634,"mesomorphy":6.786,"ectomorphy":0.659,"harris_benedict":1843.446,"kleiber":1852.174,"imc":27.93,"pct_grasa":30.0,"pct_muscular":49.3},{"fecha":"2023-01-17","peso":86.4,"talla":172.0,"talla_sentado":93.0,"biacromial":40.8,"torax_transverso":31.4,"torax_ap":23.0,"bi_iliocrestideo":32.4,"humeral":7.5,"femoral":10.5,"cabeza":56.8,"brazo_relajado":34.7,"brazo_tension":35.9,"antebrazo":28.8,"torax_meso":102.2,"cintura":99.0,"cadera":101.0,"muslo_max":59.9,"muslo_medial":57.5,"pantorrilla":38.5,"pl_triceps":15.0,"pl_subescapular":15.0,"pl_supraespinal":28.0,"pl_abdominal":32.0,"pl_muslo_medial":10.0,"pl_pantorrilla":10.0,"masa_piel":4.12,"masa_adiposa":27.176,"masa_muscular":39.587,"masa_residual":12.017,"masa_osea":10.596,"peso_estructurado":93.496,"endomorphy":6.247,"mesomorphy":7.1,"ectomorphy":0.386,"harris_benedict":1893.16,"kleiber":1915.72,"imc":29.21,"pct_grasa":31.5,"pct_muscular":45.8},{"fecha":"2023-04-18","peso":85.7,"talla":172.0,"talla_sentado":93.0,"biacromial":40.8,"torax_transverso":31.4,"torax_ap":23.0,"bi_iliocrestideo":32.4,"humeral":7.5,"femoral":10.5,"cabeza":56.8,"brazo_relajado":35.0,"brazo_tension":36.1,"antebrazo":28.8,"torax_meso":102.5,"cintura":100.3,"cadera":101.2,"muslo_max":60.0,"muslo_medial":57.6,"pantorrilla":38.7,"pl_triceps":15.0,"pl_subescapular":16.0,"pl_supraespinal":26.0,"pl_abdominal":31.0,"pl_muslo_medial":10.0,"pl_pantorrilla":9.0,"masa_piel":4.091,"masa_adiposa":26.489,"masa_muscular":39.954,"masa_residual":11.873,"masa_osea":10.596,"peso_estructurado":93.003,"endomorphy":6.173,"mesomorphy":7.122,"ectomorphy":0.435,"harris_benedict":1881.876,"kleiber":1904.067,"imc":28.97,"pct_grasa":30.9,"pct_muscular":46.6},{"fecha":"2023-11-30","peso":87.4,"talla":172.0,"talla_sentado":93.0,"biacromial":40.8,"torax_transverso":31.4,"torax_ap":23.0,"bi_iliocrestideo":32.4,"humeral":7.5,"femoral":10.5,"cabeza":56.8,"brazo_relajado":35.6,"brazo_tension":36.5,"antebrazo":29.0,"torax_meso":104.6,"cintura":100.3,"cadera":105.2,"muslo_max":62.0,"muslo_medial":57.6,"pantorrilla":39.2,"pl_triceps":18.0,"pl_subescapular":18.0,"pl_supraespinal":30.0,"pl_abdominal":34.0,"pl_muslo_medial":11.0,"pl_pantorrilla":10.0,"masa_piel":4.161,"masa_adiposa":28.207,"masa_muscular":41.583,"masa_residual":12.157,"masa_osea":10.596,"peso_estructurado":96.704,"endomorphy":6.605,"mesomorphy":7.197,"ectomorphy":0.317,"harris_benedict":1900.958,"kleiber":1932.325,"imc":29.55,"pct_grasa":32.3,"pct_muscular":47.6},{"fecha":"2025-12-15","peso":93.5,"talla":172.0,"talla_sentado":93.0,"biacromial":40.8,"torax_transverso":31.4,"torax_ap":23.0,"bi_iliocrestideo":32.4,"humeral":7.5,"femoral":10.5,"cabeza":56.8,"brazo_relajado":37.3,"brazo_tension":38.1,"antebrazo":29.9,"torax_meso":108.5,"cintura":105.6,"cadera":107.9,"muslo_max":63.4,"muslo_medial":57.6,"pantorrilla":39.8,"pl_triceps":22.0,"pl_subescapular":26.0,"pl_supraespinal":36.0,"pl_abdominal":38.0,"pl_muslo_medial":14.0,"pl_pantorrilla":14.0,"masa_piel":4.464,"masa_adiposa":34.219,"masa_muscular":42.123,"masa_residual":12.958,"masa_osea":10.596,"peso_estructurado":104.36,"endomorphy":7.911,"mesomorphy":7.527,"ectomorphy":-0.082,"harris_benedict":1970.64,"kleiber":2032.616,"imc":31.62,"pct_grasa":36.6,"pct_muscular":45.1},{"fecha":"2026-03-26","peso":95.2,"talla":172.0,"talla_sentado":93.0,"biacromial":40.8,"torax_transverso":31.4,"torax_ap":23.0,"bi_iliocrestideo":32.4,"humeral":7.5,"femoral":10.5,"cabeza":56.8,"brazo_relajado":38.5,"brazo_tension":38.5,"antebrazo":30.2,"torax_meso":111.2,"cintura":106.9,"cadera":108.6,"muslo_max":63.8,"muslo_medial":57.8,"pantorrilla":40.5,"pl_triceps":23.0,"pl_subescapular":28.0,"pl_supraespinal":40.0,"pl_abdominal":45.0,"pl_muslo_medial":14.0,"pl_pantorrilla":15.0,"masa_piel":4.547,"masa_adiposa":37.311,"masa_muscular":43.208,"masa_residual":13.431,"masa_osea":10.596,"peso_estructurado":109.093,"endomorphy":8.337,"mesomorphy":7.581,"ectomorphy":-0.187,"harris_benedict":1992.049,"kleiber":2060.271,"imc":32.19,"pct_grasa":39.2,"pct_muscular":45.4}];
+
+const LABELS = DATA.map(d => {
+  const [y,m,dd] = d.fecha.split('-');
+  const meses = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  return `${dd}/${meses[parseInt(m)-1]}/${y.slice(2)}`;
+});
+
+const first = DATA[0], last = DATA[DATA.length - 1];
+
+// Chart defaults
+Chart.defaults.color = '#5a6080';
+Chart.defaults.borderColor = '#252940';
+Chart.defaults.font.family = "'DM Mono', monospace";
+Chart.defaults.font.size = 11;
+
+const PALETTE = {
+  accent: '#4f8ef7',
+  fat: '#f74f6a',
+  muscle: '#4ff7a8',
+  bone: '#f7c24f',
+  skin: '#b04ff7',
+  residual: '#4f8ef7',
+  orange: '#f7934f',
+};
+
+function makeGrad(ctx, color, alpha1=0.3, alpha2=0) {
+  const g = ctx.createLinearGradient(0,0,0,300);
+  g.addColorStop(0, color.replace(')', `,${alpha1})`).replace('rgb', 'rgba'));
+  g.addColorStop(1, color.replace(')', `,${alpha2})`).replace('rgb', 'rgba'));
+  return g;
+}
+
+function hexToRgb(hex) {
+  const r = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+  return r ? `rgb(${parseInt(r[1],16)}, ${parseInt(r[2],16)}, ${parseInt(r[3],16)})` : hex;
+}
+
+function lineDataset(label, data, color, fill=false) {
+  return {
+    label, data,
+    borderColor: color,
+    backgroundColor: fill ? color+'33' : 'transparent',
+    borderWidth: 2.5,
+    pointBackgroundColor: color,
+    pointRadius: 4,
+    pointHoverRadius: 6,
+    tension: 0.35,
+    fill,
+  };
+}
+
+// ========================
+// HEADER KPIs
+// ========================
+function delta(now, then, unit='', inverse=false) {
+  const diff = now - then;
+  const pct = ((diff / then) * 100).toFixed(1);
+  const sign = diff > 0 ? '+' : '';
+  const cls = (diff > 0) === !inverse ? 'delta-up' : 'delta-down';
+  return `<span class="${cls}">${sign}${diff.toFixed(1)}${unit} (${sign}${pct}%)</span>`;
+}
+
+document.getElementById('headerStats').innerHTML = `
+  <div class="stat-pill">
+    <div class="val">${last.peso}<span style="font-size:1rem;color:var(--text2)"> kg</span></div>
+    <div class="lbl">Peso actual</div>
+  </div>
+  <div class="stat-pill">
+    <div class="val">${last.imc}</div>
+    <div class="lbl">IMC</div>
+  </div>
+  <div class="stat-pill">
+    <div class="val" style="color:var(--fat)">${last.pct_grasa}<span style="font-size:1rem;color:var(--text2)"> %</span></div>
+    <div class="lbl">% Grasa</div>
+  </div>
+  <div class="stat-pill">
+    <div class="val" style="color:var(--muscle)">${last.pct_muscular}<span style="font-size:1rem;color:var(--text2)"> %</span></div>
+    <div class="lbl">% Muscular</div>
+  </div>
+`;
+
+// ========================
+// KPI GRID
+// ========================
+const kpiData = [
+  { label: 'Peso actual', val: last.peso, unit: 'kg', delta: delta(last.peso, first.peso, ' kg', true) },
+  { label: 'IMC', val: last.imc, unit: '', delta: delta(last.imc, first.imc, '', true) },
+  { label: 'Masa adiposa', val: last.masa_adiposa, unit: ' kg', delta: delta(last.masa_adiposa, first.masa_adiposa, ' kg', true) },
+  { label: 'Masa muscular', val: last.masa_muscular, unit: ' kg', delta: delta(last.masa_muscular, first.masa_muscular, ' kg', false) },
+];
+
+document.getElementById('kpiGrid').innerHTML = kpiData.map(k => `
+  <div class="kpi">
+    <div class="kpi-label">${k.label}</div>
+    <div class="kpi-value">${k.val}<span class="kpi-unit">${k.unit}</span></div>
+    <div class="kpi-delta">${k.delta} vs jun'21</div>
+  </div>
+`).join('');
+
+// ========================
+// CHARTS - RESUMEN
+// ========================
+// Peso
+new Chart(document.getElementById('chartPeso'), {
+  type: 'line',
+  data: {
+    labels: LABELS,
+    datasets: [lineDataset('Peso (kg)', DATA.map(d=>d.peso), PALETTE.accent, true)]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { color: '#1a1e2e' }, ticks: { maxRotation: 45 } },
+      y: { grid: { color: '#1a1e2e' }, min: 70 }
+    }
+  }
+});
+
+// IMC
+new Chart(document.getElementById('chartIMC'), {
+  type: 'line',
+  data: {
+    labels: LABELS,
+    datasets: [
+      lineDataset('IMC', DATA.map(d=>d.imc), PALETTE.orange, true),
+      { label: 'Sobrepeso (25)', data: Array(DATA.length).fill(25), borderColor: '#ffffff22', borderWidth: 1, borderDash: [4,4], pointRadius: 0 },
+      { label: 'Obesidad (30)', data: Array(DATA.length).fill(30), borderColor: PALETTE.fat+'55', borderWidth: 1, borderDash: [4,4], pointRadius: 0 },
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false } },
+    scales: {
+      x: { grid: { color: '#1a1e2e' }, ticks: { maxRotation: 45 } },
+      y: { grid: { color: '#1a1e2e' }, min: 24 }
+    }
+  }
+});
+
+// Masas
+new Chart(document.getElementById('chartMasas'), {
+  type: 'line',
+  data: {
+    labels: LABELS,
+    datasets: [
+      lineDataset('Masa Adiposa (kg)', DATA.map(d=>d.masa_adiposa), PALETTE.fat, false),
+      lineDataset('Masa Muscular (kg)', DATA.map(d=>d.masa_muscular), PALETTE.muscle, false),
+      lineDataset('Masa Ósea (kg)', DATA.map(d=>d.masa_osea), PALETTE.bone, false),
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: '#9ba3c8', usePointStyle: true } } },
+    scales: {
+      x: { grid: { color: '#1a1e2e' }, ticks: { maxRotation: 45 } },
+      y: { grid: { color: '#1a1e2e' } }
+    }
+  }
+});
+
+// ========================
+// COMPOSICIÓN
+// ========================
+function renderComposicion(idx) {
+  const d = DATA[idx];
+  const total = d.masa_adiposa + d.masa_muscular + d.masa_osea + d.masa_piel + d.masa_residual;
+  const comps = [
+    { name: 'Adiposa', val: d.masa_adiposa, color: PALETTE.fat },
+    { name: 'Muscular', val: d.masa_muscular, color: PALETTE.muscle },
+    { name: 'Ósea', val: d.masa_osea, color: PALETTE.bone },
+    { name: 'Piel', val: d.masa_piel, color: PALETTE.skin },
+    { name: 'Residual', val: d.masa_residual, color: PALETTE.residual },
+  ];
+
+  const barEl = document.getElementById('compBarCurrent');
+  barEl.innerHTML = `
+    <div style="color:var(--text2);font-size:12px;margin-bottom:6px;font-family:'DM Mono',monospace">${LABELS[idx]}</div>
+    <div class="comp-bar">
+      ${comps.map(c => {
+        const pct = (c.val/total*100).toFixed(1);
+        return `<div class="comp-segment" style="width:${pct}%;background:${c.color}">${pct>6?pct+'%':''}</div>`;
+      }).join('')}
+    </div>
+    ${comps.map(c => `
+      <div class="pliegue-row">
+        <span class="pliegue-name">${c.name}</span>
+        <div class="pliegue-bar-wrap"><div class="pliegue-bar" style="background:${c.color};width:${(c.val/total*100).toFixed(1)}%"></div></div>
+        <span class="pliegue-val">${c.val.toFixed(1)} kg<br><span style="font-size:10px;color:var(--muted)">${(c.val/total*100).toFixed(1)}%</span></span>
+      </div>
+    `).join('')}
+  `;
+
+  document.getElementById('compLegend').innerHTML = comps.map(c => `
+    <div class="legend-item"><div class="legend-dot" style="background:${c.color}"></div>${c.name}</div>
+  `).join('');
+}
+
+const compDateSelector = document.getElementById('compDateSelector');
+DATA.forEach((d, i) => {
+  const btn = document.createElement('button');
+  btn.className = 'date-btn' + (i === DATA.length-1 ? ' active' : '');
+  btn.textContent = LABELS[i];
+  btn.onclick = () => {
+    document.querySelectorAll('.date-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    renderComposicion(i);
+  };
+  compDateSelector.appendChild(btn);
+});
+renderComposicion(DATA.length - 1);
+
+// % Grasa vs % Muscular
+new Chart(document.getElementById('chartPctComp'), {
+  type: 'line',
+  data: {
+    labels: LABELS,
+    datasets: [
+      lineDataset('% Grasa', DATA.map(d=>d.pct_grasa), PALETTE.fat, false),
+      lineDataset('% Muscular', DATA.map(d=>d.pct_muscular), PALETTE.muscle, false),
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: '#9ba3c8', usePointStyle: true } } },
+    scales: {
+      x: { grid: { color: '#1a1e2e' }, ticks: { maxRotation: 45 } },
+      y: { grid: { color: '#1a1e2e' }, min: 0, max: 60, ticks: { callback: v => v+'%' } }
+    }
+  }
+});
+
+// Composición stacked area
+new Chart(document.getElementById('chartComposicion'), {
+  type: 'line',
+  data: {
+    labels: LABELS,
+    datasets: [
+      { ...lineDataset('Masa Adiposa', DATA.map(d=>d.masa_adiposa), PALETTE.fat), fill: 'origin', backgroundColor: PALETTE.fat+'44' },
+      { ...lineDataset('Masa Muscular', DATA.map(d=>d.masa_muscular), PALETTE.muscle), fill: 'origin', backgroundColor: PALETTE.muscle+'33' },
+      { ...lineDataset('Masa Ósea', DATA.map(d=>d.masa_osea), PALETTE.bone), fill: 'origin', backgroundColor: PALETTE.bone+'33' },
+      { ...lineDataset('Masa Residual', DATA.map(d=>d.masa_residual), PALETTE.residual), fill: 'origin', backgroundColor: PALETTE.residual+'22' },
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: '#9ba3c8', usePointStyle: true } } },
+    scales: {
+      x: { grid: { color: '#1a1e2e' }, ticks: { maxRotation: 45 } },
+      y: { grid: { color: '#1a1e2e' } }
+    }
+  }
+});
+
+// ========================
+// PERÍMETROS
+// ========================
+new Chart(document.getElementById('chartPerTronco'), {
+  type: 'line',
+  data: {
+    labels: LABELS,
+    datasets: [
+      lineDataset('Cintura', DATA.map(d=>d.cintura), PALETTE.fat),
+      lineDataset('Cadera', DATA.map(d=>d.cadera), PALETTE.orange),
+      lineDataset('Tórax Meso', DATA.map(d=>d.torax_meso), PALETTE.accent),
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: '#9ba3c8', usePointStyle: true } } },
+    scales: {
+      x: { grid: { color: '#1a1e2e' }, ticks: { maxRotation: 45 } },
+      y: { grid: { color: '#1a1e2e' }, ticks: { callback: v => v+' cm' } }
+    }
+  }
+});
+
+new Chart(document.getElementById('chartPerExtrem'), {
+  type: 'line',
+  data: {
+    labels: LABELS,
+    datasets: [
+      lineDataset('Brazo Relajado', DATA.map(d=>d.brazo_relajado), PALETTE.muscle),
+      lineDataset('Brazo Tensión', DATA.map(d=>d.brazo_tension), PALETTE.accent),
+      lineDataset('Muslo Máx', DATA.map(d=>d.muslo_max), PALETTE.bone),
+      lineDataset('Pantorrilla', DATA.map(d=>d.pantorrilla), PALETTE.skin),
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: '#9ba3c8', usePointStyle: true } } },
+    scales: {
+      x: { grid: { color: '#1a1e2e' }, ticks: { maxRotation: 45 } },
+      y: { grid: { color: '#1a1e2e' }, ticks: { callback: v => v+' cm' } }
+    }
+  }
+});
+
+// Radar primera vs última
+const perKeys = ['cintura','cadera','torax_meso','brazo_relajado','muslo_max','pantorrilla','antebrazo'];
+const perLabels = ['Cintura','Cadera','Tórax','Brazo','Muslo','Pantorrilla','Antebrazo'];
+new Chart(document.getElementById('chartPerComp'), {
+  type: 'radar',
+  data: {
+    labels: perLabels,
+    datasets: [
+      { label: 'Última (Mar\'26)', data: perKeys.map(k=>last[k]), borderColor: PALETTE.fat, backgroundColor: PALETTE.fat+'22', pointBackgroundColor: PALETTE.fat },
+      { label: 'Primera (Jun\'21)', data: perKeys.map(k=>first[k]), borderColor: PALETTE.accent, backgroundColor: PALETTE.accent+'22', pointBackgroundColor: PALETTE.accent },
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: '#9ba3c8', usePointStyle: true } } },
+    scales: {
+      r: {
+        grid: { color: '#252940' },
+        ticks: { display: false },
+        pointLabels: { color: '#9ba3c8', font: { size: 11 } }
+      }
+    }
+  }
+});
+
+// ========================
+// PLIEGUES
+// ========================
+const plieguesKeys = ['pl_triceps','pl_subescapular','pl_supraespinal','pl_abdominal','pl_muslo_medial','pl_pantorrilla'];
+const plieguesLabels = ['Tríceps','Subescapular','Supraespinal','Abdominal','Muslo Medial','Pantorrilla'];
+const plieguesColors = [PALETTE.fat, PALETTE.muscle, PALETTE.bone, PALETTE.orange, PALETTE.skin, PALETTE.accent];
+
+new Chart(document.getElementById('chartPliegues'), {
+  type: 'line',
+  data: {
+    labels: LABELS,
+    datasets: plieguesKeys.map((k,i) => lineDataset(plieguesLabels[i], DATA.map(d=>d[k]), plieguesColors[i]))
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: '#9ba3c8', usePointStyle: true } } },
+    scales: {
+      x: { grid: { color: '#1a1e2e' }, ticks: { maxRotation: 45 } },
+      y: { grid: { color: '#1a1e2e' }, ticks: { callback: v => v+' mm' } }
+    }
+  }
+});
+
+// Pliegues actuales bars
+const maxPl = Math.max(...plieguesKeys.map(k=>last[k]));
+document.getElementById('plieguesActuales').innerHTML = plieguesKeys.map((k,i) => `
+  <div class="pliegue-row">
+    <span class="pliegue-name" style="width:110px">${plieguesLabels[i]}</span>
+    <div class="pliegue-bar-wrap"><div class="pliegue-bar" style="background:${plieguesColors[i]};width:${(last[k]/maxPl*100).toFixed(0)}%"></div></div>
+    <span class="pliegue-val">${last[k]} mm</span>
+  </div>
+`).join('');
+
+// ========================
+// SOMATOTIPO
+// ========================
+new Chart(document.getElementById('chartSomato'), {
+  type: 'line',
+  data: {
+    labels: LABELS,
+    datasets: [
+      lineDataset('Endomorfia', DATA.map(d=>d.endomorphy), PALETTE.fat),
+      lineDataset('Mesomorfia', DATA.map(d=>d.mesomorphy), PALETTE.muscle),
+      lineDataset('Ectomorfia', DATA.map(d=>d.ectomorphy), PALETTE.accent),
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { labels: { color: '#9ba3c8', usePointStyle: true } } },
+    scales: {
+      x: { grid: { color: '#1a1e2e' }, ticks: { maxRotation: 45 } },
+      y: { grid: { color: '#1a1e2e' } }
+    }
+  }
+});
+
+// Somatotype chart (2D projection)
+function drawSomatoChart() {
+  const canvas = document.getElementById('somatoCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.offsetWidth || 420;
+  const H = 420;
+  canvas.width = W;
+  canvas.height = H;
+
+  // Background
+  ctx.fillStyle = '#141720';
+  ctx.fillRect(0, 0, W, H);
+
+  const cx = W / 2, cy = H / 2 + 20;
+  const scale = W * 0.18;
+
+  // Axes (somatotype uses X = ecto - endo, Y = 2*meso - (endo+ecto))
+  ctx.strokeStyle = '#252940';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(20, cy); ctx.lineTo(W-20, cy); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx, 20); ctx.lineTo(cx, H-20); ctx.stroke();
+
+  // Quadrant labels
+  ctx.fillStyle = '#3a3f60';
+  ctx.font = '10px DM Mono';
+  ctx.fillText('ECTO', W-60, cy-8);
+  ctx.fillText('ENDO', 8, cy-8);
+  ctx.fillText('MESO', cx-16, 30);
+
+  // Draw trajectory
+  const pts = DATA.map(d => {
+    const x = cx + (d.ectomorphy - d.endomorphy) * scale;
+    const y = cy - (2 * d.mesomorphy - (d.endomorphy + d.ectomorphy)) * scale * 0.8;
+    return { x, y, d };
+  });
+
+  // Line
+  ctx.strokeStyle = '#ffffff15';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  pts.forEach((p, i) => i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y));
+  ctx.stroke();
+
+  // Dots
+  pts.forEach((p, i) => {
+    const isLast = i === pts.length - 1;
+    const isFirst = i === 0;
+    const r = isLast ? 9 : isFirst ? 7 : 5;
+    const color = isLast ? '#f74f6a' : isFirst ? '#4f8ef7' : '#9ba3c8';
+
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+
+    if (isLast || isFirst) {
+      ctx.fillStyle = '#e8eaf5';
+      ctx.font = `${isLast?'bold ':''} 10px DM Mono`;
+      const label = isFirst ? "Jun'21" : "Mar'26";
+      ctx.fillText(label, p.x + 10, p.y + 4);
+    }
+  });
+
+  // Legend
+  ctx.fillStyle = '#4f8ef7'; ctx.beginPath(); ctx.arc(20, H-20, 5, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#9ba3c8'; ctx.font = '10px DM Mono'; ctx.fillText("Primera medición", 30, H-16);
+  ctx.fillStyle = '#f74f6a'; ctx.beginPath(); ctx.arc(150, H-20, 5, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#9ba3c8'; ctx.fillText("Última medición", 160, H-16);
+}
+
+setTimeout(drawSomatoChart, 100);
+window.addEventListener('resize', () => setTimeout(drawSomatoChart, 100));
+
+// ========================
+// TABLA COMPLETA
+// ========================
+const tableFields = [
+  { key: 'fecha', label: 'Fecha' },
+  { key: 'peso', label: 'Peso kg' },
+  { key: 'imc', label: 'IMC' },
+  { key: 'pct_grasa', label: '% Grasa' },
+  { key: 'pct_muscular', label: '% Musc' },
+  { key: 'masa_adiposa', label: 'M.Adip kg' },
+  { key: 'masa_muscular', label: 'M.Musc kg' },
+  { key: 'masa_osea', label: 'M.Ósea kg' },
+  { key: 'cintura', label: 'Cintura cm' },
+  { key: 'cadera', label: 'Cadera cm' },
+  { key: 'brazo_relajado', label: 'Brazo cm' },
+  { key: 'muslo_max', label: 'Muslo cm' },
+  { key: 'pl_abdominal', label: 'Pl.Abd mm' },
+  { key: 'pl_supraespinal', label: 'Pl.Supr mm' },
+  { key: 'endomorphy', label: 'Endo' },
+  { key: 'mesomorphy', label: 'Meso' },
+  { key: 'ectomorphy', label: 'Ecto' },
+];
+
+const tbl = document.getElementById('mainTable');
+tbl.innerHTML = `
+  <thead>
+    <tr>${tableFields.map(f => `<th>${f.label}</th>`).join('')}</tr>
+  </thead>
+  <tbody>
+    ${DATA.map((d,i) => {
+      const isLast = i === DATA.length - 1;
+      return `<tr>
+        ${tableFields.map(f => {
+          let val = d[f.key] !== null && d[f.key] !== undefined ? d[f.key] : '—';
+          if (typeof val === 'number') val = val.toFixed(f.key==='imc'||f.key.startsWith('pct')?1:(f.key==='endomorphy'||f.key==='mesomorphy'||f.key==='ectomorphy'?2:1));
+          const cls = isLast ? 'highlight' : '';
+          return `<td class="${cls}">${val}</td>`;
+        }).join('')}
+      </tr>`;
+    }).join('')}
+  </tbody>
+`;
+
+// ========================
+// TAB SWITCHING
+// ========================
+function showPanel(id) {
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('panel-' + id).classList.add('active');
+  event.target.classList.add('active');
+  if (id === 'somatotipo') setTimeout(drawSomatoChart, 100);
+}
+</script>
+</body>
+</html>
